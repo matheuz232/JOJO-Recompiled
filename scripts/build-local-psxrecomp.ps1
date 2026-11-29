@@ -235,6 +235,25 @@ try {
     & cmake --build "build-recompiler" --target psxrecomp-game psxrecomp-bios --parallel
     if ($LASTEXITCODE -ne 0) { throw "PSXRecomp emitter build failed with exit code $LASTEXITCODE" }
 
+    Write-Host "[JOJO] Regenerating the bundled, MIT-licensed OpenBIOS backend..."
+    $PreviousBiosBuild = $env:PSXRECOMP_BIOS_BUILD
+    $env:PSXRECOMP_BIOS_BUILD = "../build-recompiler"
+    Push-Location $ProjectFramework
+    try {
+        & bash "tools/regen_bios.sh" "--config" "bios/OpenBIOS.toml"
+        if ($LASTEXITCODE -ne 0) { throw "OpenBIOS C generation failed with exit code $LASTEXITCODE" }
+    }
+    finally {
+        Pop-Location
+        $env:PSXRECOMP_BIOS_BUILD = $PreviousBiosBuild
+    }
+
+    $OpenBiosFull = Join-Path $ProjectFramework "generated/OpenBIOS_full.c"
+    $OpenBiosDispatch = Join-Path $ProjectFramework "generated/OpenBIOS_dispatch.c"
+    if (-not (Test-Path -LiteralPath $OpenBiosFull) -or -not (Test-Path -LiteralPath $OpenBiosDispatch)) {
+        throw "OpenBIOS generation did not produce its expected full and dispatch C files."
+    }
+
     Write-Host "[JOJO] Generating a local game runtime from the supplied CUE..."
     & $PythonExe "psxrecomp/psxrecomp_cli.py" generate --config "game.toml" --project-root "." --disc $CuePath
     if ($LASTEXITCODE -ne 0) { throw "PSXRecomp game generation failed with exit code $LASTEXITCODE" }
