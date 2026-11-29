@@ -1,0 +1,63 @@
+name: PSXRecomp generator - Windows
+
+on:
+  push:
+    branches:
+      - migration/ps1-native-windows
+    paths:
+      - ".gitmodules"
+      - "external/psxrecomp"
+      - ".github/workflows/psxrecomp-generator-windows.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - ".gitmodules"
+      - "external/psxrecomp"
+      - ".github/workflows/psxrecomp-generator-windows.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-recompiler:
+    name: Build PSXRecomp code generators (Windows x64)
+    runs-on: windows-2022
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository and pinned framework
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Configure PSXRecomp recompiler
+        run: >-
+          cmake
+          -S external/psxrecomp/recompiler
+          -B build/psxrecomp-recompiler
+          -G "Visual Studio 17 2022"
+          -A x64
+
+      - name: Build game and BIOS code generators
+        run: >-
+          cmake
+          --build build/psxrecomp-recompiler
+          --config Release
+          --target psxrecomp-game psxrecomp-bios
+          --parallel
+
+      - name: Verify generator executables
+        shell: pwsh
+        run: |
+          $required = @(
+            "build/psxrecomp-recompiler/Release/psxrecomp-game.exe",
+            "build/psxrecomp-recompiler/Release/psxrecomp-bios.exe"
+          )
+          foreach ($path in $required) {
+            if (-not (Test-Path -LiteralPath $path)) {
+              throw "Expected generator was not produced: $path"
+            }
+            Write-Host "Found: $path"
+          }
