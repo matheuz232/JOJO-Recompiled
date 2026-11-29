@@ -17,6 +17,15 @@ function Require-Command([string]$Name) {
 
 Require-Command "git"
 
+$ToolchainDir = $env:PSXRECOMP_TOOLCHAIN_DIR
+if (-not $ToolchainDir) { $ToolchainDir = $env:RETCOMM_TOOLCHAIN_DIR }
+if ($ToolchainDir) {
+    $ToolchainBin = Join-Path $ToolchainDir "bin"
+    if (Test-Path -LiteralPath $ToolchainBin) {
+        $env:PATH = "$ToolchainBin;$env:PATH"
+    }
+}
+
 Write-Host "[JOJO] Repository: $RepoRoot"
 Write-Host "[JOJO] Initializing pinned PSXRecomp submodule..."
 & git -C $RepoRoot submodule update --init --recursive -- external/psxrecomp
@@ -42,7 +51,7 @@ if ($ActualCommit -ne $ExpectedCommit) {
 Write-Host "[JOJO] PSXRecomp revision verified: $ActualCommit"
 
 if (-not $SkipToolChecks) {
-    foreach ($tool in @("cmake", "ninja", "python")) {
+    foreach ($tool in @("cmake", "ninja")) {
         Require-Command $tool
         Write-Host ("[JOJO] " + $tool + ":")
         & $tool --version
@@ -50,6 +59,34 @@ if (-not $SkipToolChecks) {
             throw "$tool --version failed."
         }
     }
+
+    $PythonExe = $env:PSXRECOMP_PYTHON
+    if ($PythonExe) {
+        if (-not (Test-Path -LiteralPath $PythonExe)) {
+            throw "PSXRECOMP_PYTHON does not exist: $PythonExe"
+        }
+    }
+    elseif (Get-Command "py" -ErrorAction SilentlyContinue) {
+        $ResolvedPython = (& py -3 -c "import sys; print(sys.executable)" 2>$null)
+        if ($LASTEXITCODE -eq 0 -and $ResolvedPython) {
+            $PythonExe = ([string]$ResolvedPython).Trim()
+        }
+    }
+    if (-not $PythonExe) {
+        foreach ($Candidate in @(Get-Command python -All -CommandType Application -ErrorAction SilentlyContinue)) {
+            if ($Candidate.Source -notmatch '(?i)[\\/] (msys64|msys2|msys|cygwin64|cygwin|devkitPro)[\\/]'.Replace(' ','')) {
+                $PythonExe = $Candidate.Source
+                break
+            }
+        }
+    }
+    if (-not $PythonExe) {
+        throw "No Windows-native Python 3 found. Install Python from python.org or set PSXRECOMP_PYTHON."
+    }
+    Write-Host "[JOJO] Python: $PythonExe"
+    & $PythonExe --version
+    if ($LASTEXITCODE -ne 0) { throw "Python version check failed." }
+
     if (-not (Get-Command clang -ErrorAction SilentlyContinue) -and
         -not (Get-Command gcc -ErrorAction SilentlyContinue) -and
         -not (Get-Command cl -ErrorAction SilentlyContinue)) {
