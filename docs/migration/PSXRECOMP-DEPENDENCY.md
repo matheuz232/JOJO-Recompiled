@@ -47,6 +47,10 @@ git -C external/psxrecomp apply patches/psxrecomp/windows-msvc-static-assert.pat
 
 This is a downstream compatibility workaround, not a claim that upstream has merged the fix. It is specific to the pinned framework source and must be revalidated if the pin changes.
 
+## Multi-config CMake version pin
+
+The Windows MSVC smoke test uses Visual Studio's multi-config generator. The pinned PSXRecomp helper otherwise writes a single build-root `psx_game_version.txt` using a Debug/Release generator expression, which CMake rejects because the same output would receive different contents. Before including `runtime/runtime.cmake`, the root project pins `PSX_GAME_VERSION` to its own `PROJECT_VERSION`. This produces one stable stamp across configurations and keeps the runtime release identity tied to the project's version.
+
 ## License
 
 The pinned PSXRecomp revision contains a PolyForm Noncommercial License 1.0.0. This framework license is separate from all rights in the JoJo-specific source and the original PlayStation game. The framework license does not grant permission to copy the native JoJo port's game-specific code, assets, extracted executable, or audio.
