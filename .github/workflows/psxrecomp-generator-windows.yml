@@ -26,7 +26,7 @@ jobs:
   build-recompiler:
     name: Build PSXRecomp code generators (Windows x64)
     runs-on: windows-2022
-    timeout-minutes: 25
+    timeout-minutes: 45
 
     steps:
       - name: Checkout repository and pinned framework
@@ -80,6 +80,66 @@ jobs:
           --config Release
           --target psxrecomp-game psxrecomp-bios control_flow_metadata_test emitter_directive_line_test recompiler_patch_test full_function_emitter_test
           --parallel
+
+      - name: Generate a synthetic PS1 test executable
+        shell: pwsh
+        run: |
+          $testProject = Join-Path $env:GITHUB_WORKSPACE "external/psxrecomp/tools/cycle_testrom"
+          $generator = Join-Path $env:GITHUB_WORKSPACE "build/psxrecomp-recompiler/Release/psxrecomp-game.exe"
+
+          Push-Location $testProject
+          try {
+            python gen_testrom.py cycle_testrom.exe
+            if ($LASTEXITCODE -ne 0) {
+              throw "Synthetic PS-X EXE generation failed."
+            }
+
+            & $generator --config game.toml --project-root ../..
+            if ($LASTEXITCODE -ne 0) {
+              throw "PSXRecomp failed to generate native C from the synthetic PS-X EXE."
+            }
+
+            $generatedFull = @(Get-ChildItem -LiteralPath "generated" -Filter "cycle_testrom.exe_full_*.c" -File)
+            $generatedDispatch = Join-Path "generated" "cycle_testrom.exe_dispatch.c"
+            if ($generatedFull.Count -lt 1 -or -not (Test-Path -LiteralPath $generatedDispatch)) {
+              throw "Synthetic code generation did not produce both full C shards and the dispatch file."
+            }
+
+            Write-Host "Generated $($generatedFull.Count) full C shard(s) and the dispatch source."
+          }
+          finally {
+            Pop-Location
+          }
+
+      - name: Configure and link the synthetic Windows runtime
+        shell: pwsh
+        run: |
+          $testProject = Join-Path $env:GITHUB_WORKSPACE "external/psxrecomp/tools/cycle_testrom"
+          $framework = Join-Path $env:GITHUB_WORKSPACE "external/psxrecomp"
+          $buildDir = Join-Path $env:GITHUB_WORKSPACE "build/psxrecomp-cycle-testrom"
+
+          cmake -S $testProject -B $buildDir -G "Visual Studio 17 2022" -A x64 `
+            "-DPSXRECOMP_ROOT=$framework" `
+            -DPSX_RECOMP_UI=OFF `
+            -DPSX_NETPLAY=OFF `
+            -DPSX_REWIND=OFF `
+            -DPSX_ENABLE_VULKAN=OFF `
+            -DPSX_DEBUG_TOOLS=OFF `
+            -DPSXRECOMP_ALLOW_NO_BIOS=ON
+          if ($LASTEXITCODE -ne 0) {
+            throw "Synthetic Windows runtime CMake configure failed."
+          }
+
+          cmake --build $buildDir --config Release --target psx-cyctest --parallel 2
+          if ($LASTEXITCODE -ne 0) {
+            throw "Synthetic Windows runtime link failed."
+          }
+
+          $runtimeExe = Join-Path $buildDir "Release/Cycle_Test_ROM.exe"
+          if (-not (Test-Path -LiteralPath $runtimeExe)) {
+            throw "Expected synthetic runtime executable was not produced: $runtimeExe"
+          }
+          Write-Host "Linked synthetic Windows runtime: $runtimeExe"
 
       - name: Run focused PSXRecomp code-generation tests
         run: >-
