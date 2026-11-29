@@ -223,6 +223,14 @@ try {
     & $PythonExe "psxrecomp/psxrecomp_cli.py" generate --config "game.toml" --project-root "." --disc $CuePath
     if ($LASTEXITCODE -ne 0) { throw "PSXRecomp game generation failed with exit code $LASTEXITCODE" }
 
+    $GeneratedDir = Join-Path $ProjectRoot "generated"
+    $GeneratedDispatch = Join-Path $GeneratedDir ($ExpectedBootExe + "_dispatch.c")
+    $GeneratedFull = @(Get-ChildItem -LiteralPath $GeneratedDir -Filter ($ExpectedBootExe + "_full_*.c") -File -ErrorAction SilentlyContinue)
+    if (-not (Test-Path -LiteralPath $GeneratedDispatch) -or $GeneratedFull.Count -lt 1) {
+        throw "PSXRecomp reported success but did not emit the expected $ExpectedBootExe dispatch file and full C shards."
+    }
+    Write-Host "[JOJO] Generated $($GeneratedFull.Count) full C shard(s) plus the expected dispatch file."
+
     Write-Host "[JOJO] Configuring the offline Windows runtime (netplay/UI/rewind disabled)..."
     $CmakeArgs = @(
         "-S", ".", "-B", "build-release", "-G", "Ninja",
