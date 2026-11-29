@@ -204,6 +204,22 @@ if (-not $SkipFrameworkPin) {
     }
 }
 
+# The pinned PSXRecomp revision has an MSVC constexpr/lambda portability issue.
+# This narrowly relocates the existing static_assert without changing behavior.
+$WindowsPatch = Join-Path $RepoRoot "patches/psxrecomp/windows-msvc-static-assert.patch"
+if (-not (Test-Path -LiteralPath $WindowsPatch)) {
+    throw "Required PSXRecomp Windows compatibility patch is missing: $WindowsPatch"
+}
+& git -C $ProjectFramework apply --check $WindowsPatch
+if ($LASTEXITCODE -ne 0) {
+    throw "The PSXRecomp Windows compatibility patch does not match the pinned framework source."
+}
+& git -C $ProjectFramework apply $WindowsPatch
+if ($LASTEXITCODE -ne 0) {
+    throw "Could not apply the PSXRecomp Windows compatibility patch."
+}
+Write-Host "[JOJO] Applied the minimal MSVC compile-compatibility patch to the temporary framework checkout."
+
 Push-Location $ProjectRoot
 try {
     Write-Host "[JOJO] Configuring PSXRecomp code-generation tools (CHD CLI disabled)..."
