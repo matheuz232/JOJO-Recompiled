@@ -89,7 +89,7 @@ elseif (Get-Command "py" -ErrorAction SilentlyContinue) {
 }
 if (-not $PythonExe) {
     foreach ($Candidate in @(Get-Command python -All -CommandType Application -ErrorAction SilentlyContinue)) {
-        if ($Candidate.Source -notmatch '(?i)[\\\\\\\\\\\\\\\/](msys64|msys2|msys|cygwin64|cygwin|devkitPro)[\\\\\\\\\\\\\\\/]') {
+        if ($Candidate.Source -notmatch '(?i)[\\/](msys64|msys2|msys|cygwin64|cygwin|devkitPro)[\\/]') {
             $PythonExe = $Candidate.Source
             break
         }
