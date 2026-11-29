@@ -308,5 +308,6 @@ if ($Executables.Count -gt 0) {
 
 Write-Host ""
 Write-Host "This is a local PSXRecomp bootstrap build made from your own disc."
-Write-Host "Generated game code and the extracted boot executable remain in the LOCAL workspace, not this Git repository."
+Write-Host "Generated game C remains in the LOCAL workspace. The build/ output stages the runtime executable, config, and extracted boot EXE; build/ and *.exe are Git-ignored."
+Write-Host "The original CUE/BIN stays at the path you supplied and is not copied."
 Write-Host "This does not import the reserved native JoJo source and does not yet prove full gameplay or 60 FPS."
