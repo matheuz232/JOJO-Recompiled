@@ -1,0 +1,22 @@
+diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp
+--- a/runtime/src/main.cpp
++++ b/runtime/src/main.cpp
+@@ -16142,6 +16142,9 @@
+      * cannot expose generic launcher controls or activate the features. Trusted
+      * activation plugins apply them after launcher/settings resolution. */
+     constexpr bool ws_offered = false;
+     constexpr bool ws_ultrawide_offered = false;
+     constexpr bool frame_interpolation_offered = false;
+     constexpr bool skip_fmv_offered = false;
++    static_assert(!frame_interpolation_offered && !skip_fmv_offered,
++                  "reset_mod_owned_presentation() would clobber a launcher "
++                  "setting; restore only when the feature is mod-owned");
+     /* Load acceleration is likewise mod-owned (Fast Loading / CD Speed). The
+      * former game.toml `offer_turbo_loads` opt-out is deprecated and ignored:
+@@ -18457,9 +18460,6 @@
+          * pre-activation values, which is only right while no launcher
+          * control owns them. */
+-        static_assert(!frame_interpolation_offered && !skip_fmv_offered,
+-                      "reset_mod_owned_presentation() would clobber a launcher "
+-                      "setting; restore only when the feature is mod-owned");
+         reset_mod_owned_presentation();
