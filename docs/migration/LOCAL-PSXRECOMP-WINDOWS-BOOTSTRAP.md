@@ -1,0 +1,62 @@
+# Local PSXRecomp Windows bootstrap
+
+This is a practical Windows experiment while permission to reuse the separate native JoJo port's reserved game-specific source is pending.
+
+It creates a temporary PSXRecomp game project in the user's LocalAppData workspace, not inside this repository. It uses the user's own CUE/BIN disc image, extracts the boot executable locally, generates C code locally, and builds the normal PSXRecomp SDL runtime.
+
+## Important distinction
+
+This is **not yet the JoJo Native port integrated into JOJO-Recompiled**. It is a clean PSXRecomp-generated baseline used to test whether the selected JoJo disc revision can be generated and booted with the pinned framework on Windows.
+
+No extracted game files or generated game C are committed to this repository by this script. Do not push the temporary workspace to a public repository.
+
+## Requirements
+
+- Windows x64.
+- Your own legally obtained JoJo PS1 disc image as a valid `.cue` with all referenced `.bin` files beside it.
+- Git for Windows (provides Bash), Python 3, CMake, Ninja.
+- The PSXRecomp Windows Clang/MinGW toolchain, or a working supported C/C++ toolchain in the current shell.
+- The PSXRecomp submodule initialized at the reviewed commit.
+
+## Run
+
+From PowerShell at the repository root:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/verify-psxrecomp-dependency.ps1
+powershell -ExecutionPolicy Bypass -File scripts/build-local-psxrecomp.ps1 -DiscCue "D:\Games\JoJo\JoJo.cue"
+```
+
+By default the generated project is written beneath:
+
+```text
+%LOCALAPPDATA%\JOJO Recompiled\psxrecomp-workspace\jojo-hftf-local-<timestamp>
+```
+
+The original disc remains at its supplied path. The setup extracts the boot executable and generates game C in the local workspace. The full disc is not copied into this repository.
+
+To use a different temporary location:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/build-local-psxrecomp.ps1 -DiscCue "D:\Games\JoJo\JoJo.cue" -WorkspaceRoot "D:\JOJO-Local-Builds"
+```
+
+## What success proves
+
+A successful build proves only that the local project was generated and the Windows runtime compiled. You must still launch it and check:
+
+1. Cold boot reaches the expected game screen.
+2. Menus and character selection respond to input.
+3. A complete offline match starts and finishes.
+4. Both player inputs work.
+5. Effects, sound effects and music play correctly.
+6. Stage/character changes and round transitions do not break.
+7. Frame pacing and game speed are correct.
+
+The build does not itself prove complete gameplay, accurate audio, or a stable 60 FPS target.
+
+## Why this script does not copy the native port
+
+The separate native JoJo repository's `NOTICE.md` says its own source code has no selected license and is reserved by the author. Until written permission is obtained, this experiment uses the PSXRecomp framework and the user's own local disc only. The script does not copy the native port's `src/game`, `src/hybrid`, extracted assets, music, or executable.
+
+The PSXRecomp dependency has its own PolyForm Noncommercial License 1.0.0. The framework license does not grant rights to the JoJo game or to the native JoJo port.
