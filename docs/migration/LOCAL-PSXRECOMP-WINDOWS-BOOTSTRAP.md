@@ -18,6 +18,12 @@ No extracted game files or generated game C are committed to this repository by 
 - The PSXRecomp Windows Clang/MinGW toolchain, or a working supported C/C++ toolchain in the current shell.
 - The PSXRecomp submodule initialized at the reviewed commit.
 
+## Automated baseline coverage
+
+The migration branch's Windows workflow checks the local PowerShell script's syntax and verifies that the scaffold is configured for `SLUS_010.60` and the selected Windows Python interpreter. It also generates a small synthetic PS-X EXE from PSXRecomp's in-tree cycle-test program, runs the game code generator on that test program, and attempts to configure/link its Windows runtime without using a commercial disc or proprietary BIOS.
+
+That synthetic build is a framework smoke test only. It does not verify JoJo-specific code, game boot, gameplay, controller mapping, audio, or 60 FPS. The local commercial-disc bootstrap remains a separate step because the CUE/BIN file exists only on the user's PC.
+
 ## Run
 
 From PowerShell at the repository root:
