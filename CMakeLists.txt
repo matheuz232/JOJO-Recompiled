@@ -4,7 +4,8 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 if(MSVC)
-  add_compile_options(/W4 /permissive- /utf-8)
+  add_compile_options(/W4 /utf-8)
+  add_compile_options($<$<COMPILE_LANGUAGE:CXX>:/permissive->)
 else()
   add_compile_options(-Wall -Wextra -Wpedantic)
 endif()
@@ -153,3 +154,79 @@ add_test(NAME jojo_native_mod_loader_tests COMMAND jojo_native_mod_loader_tests
   "$<TARGET_FILE:jojo_native_mod_fixture_failure>"
   "$<TARGET_FILE:jojo_native_mod_fixture_bad_abi>"
   "$<TARGET_FILE:jojo_native_mod_fixture_no_export>")
+
+# Optional PSXRecomp runtime. This target consumes game C generated locally
+# from the user's own PS1 disc; it never stores the disc, extracted EXE, or
+# generated game sources in this repository.
+option(JOJO_BUILD_PSXRECOMP_RUNTIME
+  "Build the PSXRecomp SDL runtime from locally generated PS1 game C" OFF)
+set(JOJO_PSXRECOMP_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/external/psxrecomp" CACHE PATH
+  "Path to the pinned PSXRecomp framework checkout")
+set(JOJO_PSXRECOMP_GAME_PROJECT "" CACHE PATH
+  "Path to a local PSXRecomp project containing game.toml and generated game C")
+set(JOJO_PSXRECOMP_BOOT_EXE "SLUS_010.60" CACHE STRING
+  "Boot executable stem used by the local PSXRecomp project")
+
+if(JOJO_BUILD_PSXRECOMP_RUNTIME)
+  get_filename_component(_jojo_psxrecomp_root "${JOJO_PSXRECOMP_ROOT}" ABSOLUTE)
+  get_filename_component(_jojo_psxrecomp_game "${JOJO_PSXRECOMP_GAME_PROJECT}" ABSOLUTE)
+
+  if(NOT EXISTS "${_jojo_psxrecomp_root}/runtime/runtime.cmake")
+    message(FATAL_ERROR
+      "JOJO_BUILD_PSXRECOMP_RUNTIME=ON but PSXRECOMP_ROOT is invalid: ${_jojo_psxrecomp_root}")
+  endif()
+  if(NOT EXISTS "${_jojo_psxrecomp_game}/game.toml")
+    message(FATAL_ERROR
+      "JOJO_BUILD_PSXRECOMP_RUNTIME=ON requires a local game project with game.toml: ${_jojo_psxrecomp_game}")
+  endif()
+
+  set(_jojo_game_generated "${_jojo_psxrecomp_game}/generated")
+  set(_jojo_game_dispatch "${_jojo_game_generated}/${JOJO_PSXRECOMP_BOOT_EXE}_dispatch.c")
+  set(_jojo_game_full_glob "${_jojo_game_generated}/${JOJO_PSXRECOMP_BOOT_EXE}_full_*.c")
+  file(GLOB _jojo_game_full CONFIGURE_DEPENDS "${_jojo_game_full_glob}")
+
+  if(NOT EXISTS "${_jojo_game_dispatch}" OR NOT _jojo_game_full)
+    message(FATAL_ERROR
+      "The local PSXRecomp project has no complete generated game C for ${JOJO_PSXRECOMP_BOOT_EXE}. "
+      "Expected ${_jojo_game_dispatch} and one or more full C shards matching ${_jojo_game_full_glob}. "
+      "Run the local PSXRecomp Generate step first.")
+  endif()
+
+  if(NOT CMAKE_C_COMPILER_LOADED)
+    enable_language(C)
+  endif()
+
+  # This first native runtime is deliberately offline and does not add the
+  # framework's optional GUI launcher or Vulkan renderer. The PSXRecomp root
+  # is a separately pinned checkout; the local project contains only generated
+  # code and game.toml derived from the user's own disc.
+  set(PSXRECOMP_ROOT "${_jojo_psxrecomp_root}" CACHE PATH
+    "Path to PSXRecomp framework" FORCE)
+  set(PSX_RECOMP_UI OFF CACHE BOOL "Disable the optional recomp-ui launcher" FORCE)
+  set(PSX_NETPLAY OFF CACHE BOOL "Disable online play for the first offline build" FORCE)
+  set(PSX_REWIND OFF CACHE BOOL "Disable rewind for the first offline build" FORCE)
+  set(PSX_ENABLE_VULKAN OFF CACHE BOOL "Disable optional Vulkan renderer in the initial Windows build" FORCE)
+
+  include("${PSXRECOMP_ROOT}/runtime/runtime.cmake")
+
+  psxrecomp_add_game_runtime(jojo_psxrecomp_runtime
+    GEN_MARKER "${_jojo_game_dispatch}"
+    GEN_FULL_GLOB "${_jojo_game_full_glob}"
+    WINDOW_TITLE "JoJo's Bizarre Adventure: Heritage for the Future"
+    EXE_NAME "JOJO-Recompiled-PSX"
+    DEFAULT_GAME_CONFIG_PATH "game.toml"
+    MAX_PLAYERS 2
+    PRELOADED_MODS_DIR NONE
+  )
+
+  foreach(_jojo_runtime_config IN ITEMS game.toml game_options.toml)
+    if(EXISTS "${_jojo_psxrecomp_game}/${_jojo_runtime_config}")
+      add_custom_command(TARGET jojo_psxrecomp_runtime POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+          "${_jojo_psxrecomp_game}/${_jojo_runtime_config}"
+          "$<TARGET_FILE_DIR:jojo_psxrecomp_runtime>/${_jojo_runtime_config}"
+        COMMENT "Staging local ${_jojo_runtime_config} beside JOJO-Recompiled-PSX"
+        VERBATIM)
+    endif()
+  endforeach()
+endif()
