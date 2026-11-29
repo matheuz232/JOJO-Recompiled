@@ -18,6 +18,8 @@ on:
       - ".gitmodules"
       - "external/psxrecomp"
       - "scripts/build-local-psxrecomp.ps1"
+      - "patches/psxrecomp/**"
+      - "CMakeLists.txt"
       - ".github/workflows/psxrecomp-generator-windows.yml"
   workflow_dispatch:
 
