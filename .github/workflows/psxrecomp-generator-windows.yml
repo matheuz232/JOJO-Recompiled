@@ -190,5 +190,3 @@ jobs:
             throw "Expected JOJO-Recompiled native runtime was not produced: $runtimeExe"
           }
           Write-Host "Linked JOJO-Recompiled synthetic runtime: $runtimeExe"
-
-          }

@@ -261,6 +261,19 @@ if(JOJO_BUILD_PSXRECOMP_RUNTIME)
     CXX_EXTENSIONS OFF
   )
 
+  # The pinned framework enables MSVC's experimental C11 atomics flag for
+  # audio_trace.c, but these additional runtime sources also include
+  # <stdatomic.h>. Keep the opt-in scoped to those C files, not C++ sources.
+  if(MSVC)
+    set_property(SOURCE
+      "${PSXRECOMP_ROOT}/runtime/src/guest_tty.c"
+      "${PSXRECOMP_ROOT}/runtime/src/render_thread.c"
+      "${PSXRECOMP_ROOT}/runtime/src/gpu_gl_renderer.c"
+      "${PSXRECOMP_ROOT}/runtime/src/starvation_ring.c"
+      APPEND PROPERTY COMPILE_OPTIONS /experimental:c11atomics
+    )
+  endif()
+
   foreach(_jojo_runtime_config IN ITEMS game.toml game_options.toml)
     if(EXISTS "${_jojo_psxrecomp_game}/${_jojo_runtime_config}")
       add_custom_command(TARGET jojo_psxrecomp_runtime POST_BUILD
