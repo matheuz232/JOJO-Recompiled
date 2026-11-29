@@ -231,6 +231,15 @@ if(JOJO_BUILD_PSXRECOMP_RUNTIME)
   set(PSX_REWIND OFF CACHE BOOL "Disable rewind for the first offline build" FORCE)
   set(PSX_ENABLE_VULKAN OFF CACHE BOOL "Disable optional Vulkan renderer in the initial Windows build" FORCE)
 
+  # PSXRecomp's multi-config version stamp is one file in the build root.
+  # Its default uses a Debug/Release generator expression, which makes CMake
+  # reject multiple contents for that one output. This project supplies one
+  # stable release identity from its own project() version instead.
+  if("${PSX_GAME_VERSION}" STREQUAL "")
+    set(PSX_GAME_VERSION "${PROJECT_VERSION}" CACHE STRING
+      "PSXRecomp runtime version pin for this JOJO-Recompiled build" FORCE)
+  endif()
+
   include("${PSXRECOMP_ROOT}/runtime/runtime.cmake")
 
   psxrecomp_add_game_runtime(jojo_psxrecomp_runtime
