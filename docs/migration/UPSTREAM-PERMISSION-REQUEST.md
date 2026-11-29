@@ -1,5 +1,7 @@
 # Permission request for JoJo HFTF Native
 
+Public request opened: https://github.com/MenuuTUX/jojo-hftf-native/issues/1 (2026-11-29). The issue is currently open; no permission has been granted until the author replies in writing.
+
 Before copying or distributing any game-specific files from https://github.com/MenuuTUX/jojo-hftf-native, obtain explicit written permission from its author.
 
 The upstream `NOTICE.md` states that no license has been selected for the original code and that all rights are reserved by the author. A public repository or GitHub fork button does not grant permission to redistribute a modified version.
