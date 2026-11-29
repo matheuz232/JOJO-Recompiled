@@ -21,10 +21,7 @@ function Require-Command([string]$Name) {
 }
 
 Require-Command "git"
-Require-Command "python"
 Require-Command "bash"
-Require-Command "cmake"
-Require-Command "ninja"
 
 $CuePath = (Resolve-Path -LiteralPath $DiscCue).Path
 if ([IO.Path]::GetExtension($CuePath) -ine ".cue") {
@@ -63,6 +60,46 @@ if ($ToolchainDir) {
     if (Test-Path -LiteralPath $ToolchainBin) {
         $env:PATH = "$ToolchainBin;$env:PATH"
     }
+}
+
+Require-Command "cmake"
+Require-Command "ninja"
+
+# Match the framework setup script's preference for a Windows-native Python.
+$PythonExe = $env:PSXRECOMP_PYTHON
+if ($PythonExe) {
+    if (-not (Test-Path -LiteralPath $PythonExe)) {
+        throw "PSXRECOMP_PYTHON does not exist: $PythonExe"
+    }
+}
+elseif (Get-Command "py" -ErrorAction SilentlyContinue) {
+    $ResolvedPython = (& py -3 -c "import sys; print(sys.executable)" 2>$null)
+    if ($LASTEXITCODE -eq 0 -and $ResolvedPython) {
+        $PythonExe = ([string]$ResolvedPython).Trim()
+    }
+}
+if (-not $PythonExe) {
+    foreach ($Candidate in @(Get-Command python -All -CommandType Application -ErrorAction SilentlyContinue)) {
+        if ($Candidate.Source -notmatch '(?i)[\\\/](msys64|msys2|msys|cygwin64|cygwin|devkitPro)[\\\/]') {
+            $PythonExe = $Candidate.Source
+            break
+        }
+    }
+}
+if (-not $PythonExe) {
+    throw "No Windows-native Python 3 found. Install Python from python.org or set PSXRECOMP_PYTHON."
+}
+$env:PSXRECOMP_PYTHON = $PythonExe
+
+$CompilerFound = $false
+foreach ($Compiler in @("clang", "gcc", "cl")) {
+    if (Get-Command $Compiler -ErrorAction SilentlyContinue) {
+        $CompilerFound = $true
+        break
+    }
+}
+if (-not $CompilerFound) {
+    throw "No C/C++ compiler found. Activate the PSXRecomp Windows toolchain or a Visual Studio C++ Build Tools developer shell."
 }
 
 Write-Host "[JOJO] Creating a local PSXRecomp project outside the Git repository..."
@@ -116,7 +153,7 @@ if (-not $SkipFrameworkPin) {
         $PinLines = @(Get-Content -LiteralPath $PinsFile | Where-Object { $_ -notmatch "^psxrecomp=" })
     }
     $PinLines = @("psxrecomp=$ExpectedFrameworkCommit") + $PinLines
-    [IO.File]::WriteAllLines($PinsFile, $PinLines, (New-Object System.Text.UTF8Encoding($false)))
+    [IO.File]::WriteAllLines($PinsFile, $PinLines, ([System.Text.UTF8Encoding]::new($false)))
     & git -C $ProjectRoot add framework_pins.txt
     if ($LASTEXITCODE -ne 0) { throw "Could not stage framework_pins.txt" }
 
@@ -133,7 +170,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "PSXRecomp emitter build failed with exit code $LASTEXITCODE" }
 
     Write-Host "[JOJO] Generating a local game runtime from the supplied CUE..."
-    & python "psxrecomp/psxrecomp_cli.py" generate --config "game.toml" --project-root "." --disc $CuePath
+    & $PythonExe "psxrecomp/psxrecomp_cli.py" generate --config "game.toml" --project-root "." --disc $CuePath
     if ($LASTEXITCODE -ne 0) { throw "PSXRecomp game generation failed with exit code $LASTEXITCODE" }
 
     Write-Host "[JOJO] Configuring the offline Windows runtime (netplay/UI/rewind disabled)..."
