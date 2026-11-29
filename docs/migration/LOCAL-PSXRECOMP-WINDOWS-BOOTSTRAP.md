@@ -8,7 +8,7 @@ It creates a temporary PSXRecomp game project in the user's LocalAppData workspa
 
 This is **not yet the JoJo Native port integrated into JOJO-Recompiled**. It is a clean PSXRecomp-generated baseline used to test whether the selected JoJo disc revision can be generated and booted with the pinned framework on Windows.
 
-No extracted game files or generated game C are committed to this repository by this script. Do not push the temporary workspace to a public repository.
+No extracted game files or generated game C are committed to this repository by this script. For the native runtime to find its boot program, the extracted boot EXE is copied into the ignored `build/jojo-psxrecomp-runtime/` output beside the runtime, preserving the relative path from `game.toml`; it is not added to source control. The generated game C and original project remain in the temporary workspace. The original CUE/BIN remains at its supplied path and is not copied. Do not push the temporary workspace or `build/` output to a public repository.
 
 ## Requirements
 
