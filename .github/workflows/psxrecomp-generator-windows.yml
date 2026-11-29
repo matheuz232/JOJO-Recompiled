@@ -111,35 +111,39 @@ jobs:
             Pop-Location
           }
 
-      - name: Configure and link the synthetic Windows runtime
+      - name: Configure and link JOJO-Recompiled's synthetic Windows runtime
         shell: pwsh
         run: |
           $testProject = Join-Path $env:GITHUB_WORKSPACE "external/psxrecomp/tools/cycle_testrom"
           $framework = Join-Path $env:GITHUB_WORKSPACE "external/psxrecomp"
-          $buildDir = Join-Path $env:GITHUB_WORKSPACE "build/psxrecomp-cycle-testrom"
+          $buildDir = Join-Path $env:GITHUB_WORKSPACE "build/jojo-psxrecomp-runtime"
 
-          cmake -S $testProject -B $buildDir -G "Visual Studio 17 2022" -A x64 `
-            "-DPSXRECOMP_ROOT=$framework" `
+          cmake -S $env:GITHUB_WORKSPACE -B $buildDir -G "Visual Studio 17 2022" -A x64 `
+            -DJOJO_BUILD_PSXRECOMP_RUNTIME=ON `
+            "-DJOJO_PSXRECOMP_ROOT=$framework" `
+            "-DJOJO_PSXRECOMP_GAME_PROJECT=$testProject" `
+            -DJOJO_PSXRECOMP_BOOT_EXE=cycle_testrom.exe `
+            -DPSXRECOMP_ALLOW_NO_BIOS=ON `
+            -DPSXRECOMP_REQUIRE_GAME_C=ON `
             -DPSX_RECOMP_UI=OFF `
             -DPSX_NETPLAY=OFF `
             -DPSX_REWIND=OFF `
             -DPSX_ENABLE_VULKAN=OFF `
-            -DPSX_DEBUG_TOOLS=OFF `
-            -DPSXRECOMP_ALLOW_NO_BIOS=ON
+            -DPSX_DEBUG_TOOLS=OFF
           if ($LASTEXITCODE -ne 0) {
-            throw "Synthetic Windows runtime CMake configure failed."
+            throw "JOJO-Recompiled PSXRecomp CMake configure failed."
           }
 
-          cmake --build $buildDir --config Release --target psx-cyctest --parallel 2
+          cmake --build $buildDir --config Release --target jojo_psxrecomp_runtime --parallel 2
           if ($LASTEXITCODE -ne 0) {
-            throw "Synthetic Windows runtime link failed."
+            throw "JOJO-Recompiled synthetic native runtime link failed."
           }
 
-          $runtimeExe = Join-Path $buildDir "Release/Cycle_Test_ROM.exe"
+          $runtimeExe = Join-Path $buildDir "Release/JOJO-Recompiled-PSX.exe"
           if (-not (Test-Path -LiteralPath $runtimeExe)) {
-            throw "Expected synthetic runtime executable was not produced: $runtimeExe"
+            throw "Expected JOJO-Recompiled native runtime was not produced: $runtimeExe"
           }
-          Write-Host "Linked synthetic Windows runtime: $runtimeExe"
+          Write-Host "Linked JOJO-Recompiled synthetic runtime: $runtimeExe"
 
       - name: Run focused PSXRecomp code-generation tests
         run: >-
