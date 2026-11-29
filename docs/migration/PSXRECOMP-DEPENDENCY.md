@@ -30,22 +30,27 @@ Useful upstream documentation:
 - https://github.com/RetroPortingToolKit/psxrecomp/blob/master/docs/BUILDING.md
 - https://github.com/RetroPortingToolKit/psxrecomp/blob/master/runtime/runtime.cmake
 
-## Windows/MSVC compatibility patch
+## Windows/MSVC compatibility patches
 
-The pinned framework revision has one Windows/MSVC compile issue in `runtime/src/main.cpp`: a `static_assert` inside a lambda references two local `constexpr` flags from the enclosing scope. MSVC rejects that constant-expression evaluation because the lambda closure refers to an enclosing automatic variable.
+The pinned framework revision needs two narrowly scoped downstream source patches for the MSVC build:
 
-This repository carries a narrowly scoped patch at `patches/psxrecomp/windows-msvc-static-assert.patch`. It moves the existing assertion beside the two `constexpr` declarations, before the lambda. The assertion and its diagnostic remain unchanged; only its placement changes. No runtime behavior, game-specific JoJo code, generated code, or PS1 timing is modified.
+1. `patches/psxrecomp/windows-msvc-static-assert.patch` moves an existing `static_assert` in `runtime/src/main.cpp` beside its `constexpr` declarations, outside a lambda. The assertion and diagnostic remain unchanged.
+2. `patches/psxrecomp/windows-msvc-c11-atomics.patch` replaces two GCC-only `__atomic_*` calls in `runtime/src/gpu_gl_renderer.c` with the equivalent C11 `atomic_store_explicit` / `atomic_load_explicit` operations. The PGXP flag remains atomic with release/acquire ordering.
 
-The Windows CI applies the patch to its checkout of the pinned submodule before compiling the runtime. The local bootstrap script applies it to the temporary PSXRecomp checkout used for the local build. The submodule pointer remains pinned to the unmodified upstream commit; the patch is tracked separately in this repository.
+The root CMake target scopes MSVC's `/experimental:c11atomics` option to the C runtime sources that include `<stdatomic.h>`; it does not apply the experimental switch globally or to C++ sources. The PSXRecomp runtime itself is compiled as C++17, independently of the repository's C++20 core.
 
-To apply it manually from the repository root after initializing the submodule:
+Both the Windows CI and local bootstrap apply both patches to a temporary/CI checkout of the pinned submodule before building. The submodule pointer remains pinned to the unmodified upstream commit; the patches are tracked separately in this repository.
+
+To apply them manually from the repository root after initializing the submodule:
 
 ```powershell
 git -C external/psxrecomp apply --check patches/psxrecomp/windows-msvc-static-assert.patch
 git -C external/psxrecomp apply patches/psxrecomp/windows-msvc-static-assert.patch
+git -C external/psxrecomp apply --check patches/psxrecomp/windows-msvc-c11-atomics.patch
+git -C external/psxrecomp apply patches/psxrecomp/windows-msvc-c11-atomics.patch
 ```
 
-This is a downstream compatibility workaround, not a claim that upstream has merged the fix. It is specific to the pinned framework source and must be revalidated if the pin changes.
+These are downstream compatibility workarounds, not claims that upstream has merged the fixes. They are specific to the pinned framework source and must be revalidated if the pin changes.
 
 ## C++ language standard
 

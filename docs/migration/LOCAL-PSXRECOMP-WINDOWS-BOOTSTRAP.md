@@ -20,7 +20,7 @@ No extracted game files or generated game C are committed to this repository by 
 
 ## Automated baseline coverage
 
-The migration branch's Windows workflow checks the local PowerShell script's syntax, applies the tracked MSVC compatibility patch to the pinned PSXRecomp checkout, and verifies that the scaffold is configured for `SLUS_010.60` and the selected Windows Python interpreter. It also generates a small synthetic PS-X EXE from PSXRecomp's in-tree cycle-test program, runs the game code generator on that test program, and attempts to configure/link this repository's optional native runtime target without using a commercial disc or proprietary BIOS.
+The migration branch's Windows workflow checks the local PowerShell script's syntax, applies both tracked MSVC compatibility patches to the pinned PSXRecomp checkout, and verifies that the scaffold is configured for `SLUS_010.60` and the selected Windows Python interpreter. It also generates a small synthetic PS-X EXE from PSXRecomp's in-tree cycle-test program, runs the game code generator on that test program, and attempts to configure/link this repository's optional native runtime target without using a commercial disc or proprietary BIOS.
 
 That synthetic build is a framework smoke test only. It does not verify JoJo-specific code, game boot, gameplay, controller mapping, audio, or 60 FPS. The local commercial-disc bootstrap remains a separate step because the CUE/BIN file exists only on the user's PC.
 
