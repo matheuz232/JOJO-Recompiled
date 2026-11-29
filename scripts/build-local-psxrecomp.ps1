@@ -263,7 +263,7 @@ try {
     }
 
     Write-Host "[JOJO] Generating a local game runtime from the supplied CUE..."
-    & $PythonExe "psxrecomp/psxrecomp_cli.py" generate --config "game.toml" --project-root "." --disc $CuePath
+    & $PythonExe "psxrecomp/psxrecomp_cli.py" generate --config "game.toml" --project-root "." --disc $CuePath --no-toolchain-download
     if ($LASTEXITCODE -ne 0) { throw "PSXRecomp game generation failed with exit code $LASTEXITCODE" }
 
     $GeneratedDir = Join-Path $ProjectRoot "generated"
