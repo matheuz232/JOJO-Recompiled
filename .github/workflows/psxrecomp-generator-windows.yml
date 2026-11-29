@@ -49,6 +49,9 @@ jobs:
           --target psxrecomp-game psxrecomp-bios
           --parallel
 
+      - name: Run PSXRecomp recompiler tests
+        run: ctest --test-dir build/psxrecomp-recompiler -C Release --output-on-failure
+
       - name: Verify generator executables
         shell: pwsh
         run: |
