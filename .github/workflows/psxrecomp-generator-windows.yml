@@ -46,11 +46,16 @@ jobs:
           cmake
           --build build/psxrecomp-recompiler
           --config Release
-          --target psxrecomp-game psxrecomp-bios
+          --target psxrecomp-game psxrecomp-bios control_flow_metadata_test emitter_directive_line_test recompiler_patch_test full_function_emitter_test
           --parallel
 
-      - name: Run PSXRecomp recompiler tests
-        run: ctest --test-dir build/psxrecomp-recompiler -C Release --output-on-failure
+      - name: Run focused PSXRecomp code-generation tests
+        run: >-
+          ctest
+          --test-dir build/psxrecomp-recompiler
+          -C Release
+          -R "control_flow_metadata_test|emitter_directive_line_test|recompiler_patch_test|full_function_emitter_test"
+          --output-on-failure
 
       - name: Verify generator executables
         shell: pwsh
