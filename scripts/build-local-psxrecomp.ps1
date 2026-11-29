@@ -59,6 +59,12 @@ if ($ToolchainDir) {
     $ToolchainBin = Join-Path $ToolchainDir "bin"
     if (Test-Path -LiteralPath $ToolchainBin) {
         $env:PATH = "$ToolchainBin;$env:PATH"
+        $Clang = Join-Path $ToolchainBin "clang.exe"
+        $Clangxx = Join-Path $ToolchainBin "clang++.exe"
+        if ((Test-Path -LiteralPath $Clang) -and (Test-Path -LiteralPath $Clangxx)) {
+            $env:CC = $Clang
+            $env:CXX = $Clangxx
+        }
     }
 }
 
@@ -165,8 +171,17 @@ if (-not $SkipFrameworkPin) {
 
 Push-Location $ProjectRoot
 try {
+    Write-Host "[JOJO] Configuring PSXRecomp code-generation tools (CHD CLI disabled)..."
+    $EmitterCmakeArgs = @(
+        "-S", "psxrecomp/recompiler", "-B", "build-recompiler", "-G", "Ninja",
+        "-DCMAKE_BUILD_TYPE=Release",
+        "-DPSXRECOMP_ENABLE_CHD=OFF"
+    )
+    & cmake @EmitterCmakeArgs
+    if ($LASTEXITCODE -ne 0) { throw "PSXRecomp emitter CMake configure failed with exit code $LASTEXITCODE" }
+
     Write-Host "[JOJO] Building PSXRecomp code-generation tools..."
-    & bash "psxrecomp/tools/ci/build_emitters.sh" --framework psxrecomp --build-dir build-recompiler
+    & cmake --build "build-recompiler" --target psxrecomp-game psxrecomp-bios --parallel
     if ($LASTEXITCODE -ne 0) { throw "PSXRecomp emitter build failed with exit code $LASTEXITCODE" }
 
     Write-Host "[JOJO] Generating a local game runtime from the supplied CUE..."
