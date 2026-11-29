@@ -135,6 +135,28 @@ jobs:
             Pop-Location
           }
 
+      - name: Run focused PSXRecomp code-generation tests
+        run: >-
+          ctest
+          --test-dir build/psxrecomp-recompiler
+          -C Release
+          -R "control_flow_metadata_test|emitter_directive_line_test|recompiler_patch_test|full_function_emitter_test"
+          --output-on-failure
+
+      - name: Verify generator executables
+        shell: pwsh
+        run: |
+          $required = @(
+            "build/psxrecomp-recompiler/Release/psxrecomp-game.exe",
+            "build/psxrecomp-recompiler/Release/psxrecomp-bios.exe"
+          )
+          foreach ($path in $required) {
+            if (-not (Test-Path -LiteralPath $path)) {
+              throw "Expected generator was not produced: $path"
+            }
+            Write-Host "Found: $path"
+          }
+
       - name: Configure and link JOJO-Recompiled's synthetic Windows runtime
         shell: pwsh
         run: |
@@ -169,24 +191,4 @@ jobs:
           }
           Write-Host "Linked JOJO-Recompiled synthetic runtime: $runtimeExe"
 
-      - name: Run focused PSXRecomp code-generation tests
-        run: >-
-          ctest
-          --test-dir build/psxrecomp-recompiler
-          -C Release
-          -R "control_flow_metadata_test|emitter_directive_line_test|recompiler_patch_test|full_function_emitter_test"
-          --output-on-failure
-
-      - name: Verify generator executables
-        shell: pwsh
-        run: |
-          $required = @(
-            "build/psxrecomp-recompiler/Release/psxrecomp-game.exe",
-            "build/psxrecomp-recompiler/Release/psxrecomp-bios.exe"
-          )
-          foreach ($path in $required) {
-            if (-not (Test-Path -LiteralPath $path)) {
-              throw "Expected generator was not produced: $path"
-            }
-            Write-Host "Found: $path"
           }
