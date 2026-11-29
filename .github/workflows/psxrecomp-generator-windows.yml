@@ -39,6 +39,7 @@ jobs:
           -B build/psxrecomp-recompiler
           -G "Visual Studio 17 2022"
           -A x64
+          -DPSXRECOMP_ENABLE_CHD=OFF
 
       - name: Build game and BIOS code generators
         run: >-
