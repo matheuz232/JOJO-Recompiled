@@ -30,6 +30,23 @@ Useful upstream documentation:
 - https://github.com/RetroPortingToolKit/psxrecomp/blob/master/docs/BUILDING.md
 - https://github.com/RetroPortingToolKit/psxrecomp/blob/master/runtime/runtime.cmake
 
+## Windows/MSVC compatibility patch
+
+The pinned framework revision has one Windows/MSVC compile issue in `runtime/src/main.cpp`: a `static_assert` inside a lambda references two local `constexpr` flags from the enclosing scope. MSVC rejects that constant-expression evaluation because the lambda closure refers to an enclosing automatic variable.
+
+This repository carries a narrowly scoped patch at `patches/psxrecomp/windows-msvc-static-assert.patch`. It moves the existing assertion beside the two `constexpr` declarations, before the lambda. The assertion and its diagnostic remain unchanged; only its placement changes. No runtime behavior, game-specific JoJo code, generated code, or PS1 timing is modified.
+
+The Windows CI applies the patch to its checkout of the pinned submodule before compiling the runtime. The local bootstrap script applies it to the temporary PSXRecomp checkout used for the local build. The submodule pointer remains pinned to the unmodified upstream commit; the patch is tracked separately in this repository.
+
+To apply it manually from the repository root after initializing the submodule:
+
+```powershell
+git -C external/psxrecomp apply --check patches/psxrecomp/windows-msvc-static-assert.patch
+git -C external/psxrecomp apply patches/psxrecomp/windows-msvc-static-assert.patch
+```
+
+This is a downstream compatibility workaround, not a claim that upstream has merged the fix. It is specific to the pinned framework source and must be revalidated if the pin changes.
+
 ## License
 
 The pinned PSXRecomp revision contains a PolyForm Noncommercial License 1.0.0. This framework license is separate from all rights in the JoJo-specific source and the original PlayStation game. The framework license does not grant permission to copy the native JoJo port's game-specific code, assets, extracted executable, or audio.
