@@ -196,12 +196,12 @@ if(JOJO_BUILD_PSXRECOMP_RUNTIME)
   # that relative layout next to the built runtime so the framework can open
   # the same boot image it used for code generation.
   file(STRINGS "${_jojo_psxrecomp_game}/game.toml" _jojo_exe_setting
-    REGEX "^[ \\t]*exe[ \\t]*=")
+    REGEX "^exe[ ]*=")
   if(NOT _jojo_exe_setting)
     message(FATAL_ERROR "The local game.toml has no [game].exe setting.")
   endif()
   string(REGEX REPLACE
-    "^[ \\t]*exe[ \\t]*=[ \\t]*\"([^\"]+)\".*$"
+    "^exe[ ]*=[ ]*\"([^\"]+)\".*$"
     "\\1" _jojo_game_exe_rel "${_jojo_exe_setting}")
   if("${_jojo_game_exe_rel}" STREQUAL "${_jojo_exe_setting}")
     message(FATAL_ERROR "Could not parse the [game].exe path from local game.toml.")
