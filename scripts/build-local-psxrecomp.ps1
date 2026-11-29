@@ -238,7 +238,8 @@ try {
         "-DPSX_RECOMP_UI=OFF",
         "-DPSX_NETPLAY=OFF",
         "-DPSX_REWIND=OFF",
-        "-DPSX_ENABLE_VULKAN=OFF"
+        "-DPSX_ENABLE_VULKAN=OFF",
+        "-DPSXRECOMP_REQUIRE_GAME_C=ON"
     )
     & cmake @CmakeArgs
     if ($LASTEXITCODE -ne 0) { throw "CMake configure failed with exit code $LASTEXITCODE" }
