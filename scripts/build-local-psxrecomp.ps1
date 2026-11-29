@@ -185,6 +185,14 @@ if (-not $SkipFrameworkPin) {
     & git -C $ProjectFramework checkout --detach $ExpectedFrameworkCommit
     if ($LASTEXITCODE -ne 0) { throw "Could not check out framework commit $ExpectedFrameworkCommit" }
 
+    # The scaffold first clones the current default branch. After moving the
+    # superproject back to the reviewed SHA, realign every nested submodule to
+    # the gitlinks recorded by that exact commit as well.
+    & git -C $ProjectFramework submodule sync --recursive
+    if ($LASTEXITCODE -ne 0) { throw "Could not sync pinned PSXRecomp submodule URLs" }
+    & git -C $ProjectFramework submodule update --init --recursive
+    if ($LASTEXITCODE -ne 0) { throw "Could not initialize the pinned PSXRecomp nested submodules" }
+
     & git -C $ProjectRoot add psxrecomp
     if ($LASTEXITCODE -ne 0) { throw "Could not stage the pinned framework submodule" }
 
