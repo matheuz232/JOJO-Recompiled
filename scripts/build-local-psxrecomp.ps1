@@ -230,36 +230,45 @@ try {
         throw "PSXRecomp reported success but did not emit the expected $ExpectedBootExe dispatch file and full C shards."
     }
     Write-Host "[JOJO] Generated $($GeneratedFull.Count) full C shard(s) plus the expected dispatch file."
-
-    Write-Host "[JOJO] Configuring the offline Windows runtime (netplay/UI/rewind disabled)..."
-    $CmakeArgs = @(
-        "-S", ".", "-B", "build-release", "-G", "Ninja",
-        "-DCMAKE_BUILD_TYPE=Release",
-        "-DPSX_RECOMP_UI=OFF",
-        "-DPSX_NETPLAY=OFF",
-        "-DPSX_REWIND=OFF",
-        "-DPSX_ENABLE_VULKAN=OFF",
-        "-DPSXRECOMP_REQUIRE_GAME_C=ON"
-    )
-    & cmake @CmakeArgs
-    if ($LASTEXITCODE -ne 0) { throw "CMake configure failed with exit code $LASTEXITCODE" }
-
-    Write-Host "[JOJO] Building psx-runtime..."
-    & cmake --build "build-release" --target psx-runtime --parallel
-    if ($LASTEXITCODE -ne 0) { throw "Runtime build failed with exit code $LASTEXITCODE" }
 }
 finally {
     Pop-Location
 }
 
-$Executables = @(Get-ChildItem -LiteralPath (Join-Path $ProjectRoot "build-release") -Filter "*.exe" -File -Recurse -ErrorAction SilentlyContinue)
+$BuildDir = Join-Path $RepoRoot "build/jojo-psxrecomp-runtime"
+Write-Host "[JOJO] Configuring this repository's optional native PSXRecomp target..."
+$CmakeArgs = @(
+    "-S", $RepoRoot, "-B", $BuildDir, "-G", "Ninja",
+    "-DCMAKE_BUILD_TYPE=Release",
+    "-DJOJO_BUILD_PSXRECOMP_RUNTIME=ON",
+    "-DJOJO_PSXRECOMP_ROOT=$ProjectFramework",
+    "-DJOJO_PSXRECOMP_GAME_PROJECT=$ProjectRoot",
+    "-DJOJO_PSXRECOMP_BOOT_EXE=$ExpectedBootExe",
+    "-DPSX_RECOMP_UI=OFF",
+    "-DPSX_NETPLAY=OFF",
+    "-DPSX_REWIND=OFF",
+    "-DPSX_ENABLE_VULKAN=OFF",
+    "-DPSXRECOMP_REQUIRE_GAME_C=ON"
+)
+& cmake @CmakeArgs
+if ($LASTEXITCODE -ne 0) { throw "JOJO-Recompiled PSXRecomp CMake configure failed with exit code $LASTEXITCODE" }
+
+Write-Host "[JOJO] Building JOJO-Recompiled's native PSX runtime..."
+& cmake --build $BuildDir --target jojo_psxrecomp_runtime --parallel
+if ($LASTEXITCODE -ne 0) { throw "JOJO-Recompiled PSXRecomp runtime build failed with exit code $LASTEXITCODE" }
+
+$RuntimeExe = Join-Path $BuildDir "JOJO-Recompiled-PSX.exe"
+if (-not (Test-Path -LiteralPath $RuntimeExe)) {
+    throw "The expected native runtime executable was not produced: $RuntimeExe"
+}
+
+$Executables = @(Get-ChildItem -LiteralPath $BuildDir -Filter "*.exe" -File -Recurse -ErrorAction SilentlyContinue)
 Write-Host ""
-Write-Host "[JOJO] Local build directory: $ProjectRoot"
+Write-Host "[JOJO] Native runtime: $RuntimeExe"
+Write-Host "[JOJO] Local game project (generated code stays here): $ProjectRoot"
 if ($Executables.Count -gt 0) {
     Write-Host "[JOJO] Executable candidates:"
     $Executables | ForEach-Object { Write-Host ("  " + $_.FullName) }
-} else {
-    Write-Warning "Build succeeded but no .exe was found under build-release. Inspect the CMake output above."
 }
 
 Write-Host ""
