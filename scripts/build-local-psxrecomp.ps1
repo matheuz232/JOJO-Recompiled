@@ -142,6 +142,16 @@ if (-not (Test-Path -LiteralPath $ProjectRoot)) {
     throw "PSXRecomp setup did not create the expected project folder: $ProjectRoot"
 }
 
+$ProbePath = Join-Path $ProjectRoot "disc_probe.json"
+if (-not (Test-Path -LiteralPath $ProbePath)) {
+    throw "PSXRecomp could not identify the supplied CUE. Check that the CUE and all referenced BIN files are valid."
+}
+$DiscProbe = Get-Content -LiteralPath $ProbePath -Raw | ConvertFrom-Json
+$DetectedBootExe = [string]$DiscProbe.boot_exe
+if ($DetectedBootExe -ine "SLUS_010.60") {
+    throw "This migration targets the US PS1 executable SLUS_010.60. The supplied disc resolved to '$DetectedBootExe'. No game code was generated."
+}
+
 $ProjectFramework = Join-Path $ProjectRoot "psxrecomp"
 if (-not $SkipFrameworkPin) {
     Write-Host "[JOJO] Pinning the local project to the reviewed framework revision..."
