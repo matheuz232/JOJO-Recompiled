@@ -1,0 +1,172 @@
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory = $true)]
+    [string]$DiscCue,
+
+    [string]$WorkspaceRoot = "",
+
+    [switch]$SkipFrameworkPin
+)
+
+$ErrorActionPreference = "Stop"
+$RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+$ExpectedFrameworkCommit = "2a4824fcb897cb635438958f0c8cffb5a27df656"
+$Framework = Join-Path $RepoRoot "external/psxrecomp"
+$SetupScript = Join-Path $Framework "tools/new_project_layout/setup_project.ps1"
+
+function Require-Command([string]$Name) {
+    if (-not (Get-Command $Name -ErrorAction SilentlyContinue)) {
+        throw "Required command not found on PATH: $Name"
+    }
+}
+
+Require-Command "git"
+Require-Command "python"
+Require-Command "bash"
+Require-Command "cmake"
+Require-Command "ninja"
+
+$CuePath = (Resolve-Path -LiteralPath $DiscCue).Path
+if ([IO.Path]::GetExtension($CuePath) -ine ".cue") {
+    throw "Pass the .cue file belonging to your own legally obtained PS1 copy. The PSXRecomp disc probe expects CUE/BIN."
+}
+
+if (-not (Test-Path -LiteralPath (Join-Path $Framework "runtime/runtime.cmake"))) {
+    throw "The PSXRecomp submodule is missing. Run scripts/verify-psxrecomp-dependency.ps1 first."
+}
+if (-not (Test-Path -LiteralPath $SetupScript)) {
+    throw "PSXRecomp's Windows project setup script is missing."
+}
+
+if (-not $WorkspaceRoot) {
+    if (-not $env:LOCALAPPDATA) {
+        throw "LOCALAPPDATA is unavailable. Pass -WorkspaceRoot explicitly."
+    }
+    $WorkspaceRoot = Join-Path $env:LOCALAPPDATA "JOJO Recompiled\psxrecomp-workspace"
+}
+New-Item -ItemType Directory -Force -Path $WorkspaceRoot | Out-Null
+$WorkspaceRoot = (Resolve-Path -LiteralPath $WorkspaceRoot).Path
+
+$Stamp = Get-Date -Format "yyyyMMdd-HHmmss"
+$ProjectSlug = "jojo-hftf-local-$Stamp"
+$ProjectRoot = Join-Path $WorkspaceRoot $ProjectSlug
+if (Test-Path -LiteralPath $ProjectRoot) {
+    throw "Local build folder already exists: $ProjectRoot"
+}
+
+# Use the official Windows project scaffold. It extracts only the boot
+# executable locally by default; it does not copy the full disc into Git.
+$ToolchainDir = $env:PSXRECOMP_TOOLCHAIN_DIR
+if (-not $ToolchainDir) { $ToolchainDir = $env:RETCOMM_TOOLCHAIN_DIR }
+if ($ToolchainDir) {
+    $ToolchainBin = Join-Path $ToolchainDir "bin"
+    if (Test-Path -LiteralPath $ToolchainBin) {
+        $env:PATH = "$ToolchainBin;$env:PATH"
+    }
+}
+
+Write-Host "[JOJO] Creating a local PSXRecomp project outside the Git repository..."
+$SetupArgs = @{
+    Name = "JoJoHFTFLocal"
+    Disc = $CuePath
+    Dir = $WorkspaceRoot
+    GithubRepo = $ProjectSlug
+    Players = 2
+    NoRecompUi = $true
+    NoNetplay = $true
+    NoWizard = $true
+    NoCi = $true
+    NoFetchBoxart = $true
+    NoGenerate = $true
+    NoBuild = $true
+    NoGithub = $true
+    Yes = $true
+    PsxrecompRef = "master"
+    PsxrecompUrl = "https://github.com/RetroPortingToolKit/psxrecomp.git"
+}
+Push-Location $RepoRoot
+try {
+    & $SetupScript @SetupArgs
+    if ($LASTEXITCODE -ne 0) {
+        throw "PSXRecomp project setup failed with exit code $LASTEXITCODE"
+    }
+}
+finally {
+    Pop-Location
+}
+
+if (-not (Test-Path -LiteralPath $ProjectRoot)) {
+    throw "PSXRecomp setup did not create the expected project folder: $ProjectRoot"
+}
+
+$ProjectFramework = Join-Path $ProjectRoot "psxrecomp"
+if (-not $SkipFrameworkPin) {
+    Write-Host "[JOJO] Pinning the local project to the reviewed framework revision..."
+    & git -C $ProjectFramework fetch origin $ExpectedFrameworkCommit
+    if ($LASTEXITCODE -ne 0) { throw "Could not fetch framework commit $ExpectedFrameworkCommit" }
+    & git -C $ProjectFramework checkout --detach $ExpectedFrameworkCommit
+    if ($LASTEXITCODE -ne 0) { throw "Could not check out framework commit $ExpectedFrameworkCommit" }
+
+    & git -C $ProjectRoot add psxrecomp
+    if ($LASTEXITCODE -ne 0) { throw "Could not stage the pinned framework submodule" }
+
+    $PinsFile = Join-Path $ProjectRoot "framework_pins.txt"
+    $PinLines = @()
+    if (Test-Path -LiteralPath $PinsFile) {
+        $PinLines = @(Get-Content -LiteralPath $PinsFile | Where-Object { $_ -notmatch "^psxrecomp=" })
+    }
+    $PinLines = @("psxrecomp=$ExpectedFrameworkCommit") + $PinLines
+    [IO.File]::WriteAllLines($PinsFile, $PinLines, (New-Object System.Text.UTF8Encoding($false)))
+    & git -C $ProjectRoot add framework_pins.txt
+    if ($LASTEXITCODE -ne 0) { throw "Could not stage framework_pins.txt" }
+
+    & git -C $ProjectRoot -c user.name="JOJO Local Builder" -c user.email="local-builder@invalid" commit -m "Pin PSXRecomp framework revision"
+    if ($LASTEXITCODE -ne 0) {
+        Write-Warning "The local pin commit was not created. The checked-out submodule is still at $ExpectedFrameworkCommit."
+    }
+}
+
+Push-Location $ProjectRoot
+try {
+    Write-Host "[JOJO] Building PSXRecomp code-generation tools..."
+    & bash "psxrecomp/tools/ci/build_emitters.sh" --framework psxrecomp --build-dir build-recompiler
+    if ($LASTEXITCODE -ne 0) { throw "PSXRecomp emitter build failed with exit code $LASTEXITCODE" }
+
+    Write-Host "[JOJO] Generating a local game runtime from the supplied CUE..."
+    & python "psxrecomp/psxrecomp_cli.py" generate --config "game.toml" --project-root "." --disc $CuePath
+    if ($LASTEXITCODE -ne 0) { throw "PSXRecomp game generation failed with exit code $LASTEXITCODE" }
+
+    Write-Host "[JOJO] Configuring the offline Windows runtime (netplay/UI/rewind disabled)..."
+    $CmakeArgs = @(
+        "-S", ".", "-B", "build-release", "-G", "Ninja",
+        "-DCMAKE_BUILD_TYPE=Release",
+        "-DPSX_RECOMP_UI=OFF",
+        "-DPSX_NETPLAY=OFF",
+        "-DPSX_REWIND=OFF",
+        "-DPSX_ENABLE_VULKAN=OFF"
+    )
+    & cmake @CmakeArgs
+    if ($LASTEXITCODE -ne 0) { throw "CMake configure failed with exit code $LASTEXITCODE" }
+
+    Write-Host "[JOJO] Building psx-runtime..."
+    & cmake --build "build-release" --target psx-runtime --parallel
+    if ($LASTEXITCODE -ne 0) { throw "Runtime build failed with exit code $LASTEXITCODE" }
+}
+finally {
+    Pop-Location
+}
+
+$Executables = @(Get-ChildItem -LiteralPath (Join-Path $ProjectRoot "build-release") -Filter "*.exe" -File -Recurse -ErrorAction SilentlyContinue)
+Write-Host ""
+Write-Host "[JOJO] Local build directory: $ProjectRoot"
+if ($Executables.Count -gt 0) {
+    Write-Host "[JOJO] Executable candidates:"
+    $Executables | ForEach-Object { Write-Host ("  " + $_.FullName) }
+} else {
+    Write-Warning "Build succeeded but no .exe was found under build-release. Inspect the CMake output above."
+}
+
+Write-Host ""
+Write-Host "This is a local PSXRecomp bootstrap build made from your own disc."
+Write-Host "Generated game code and the extracted boot executable remain in the LOCAL workspace, not this Git repository."
+Write-Host "This does not import the reserved native JoJo source and does not yet prove full gameplay or 60 FPS."
