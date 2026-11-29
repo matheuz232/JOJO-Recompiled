@@ -47,6 +47,10 @@ git -C external/psxrecomp apply patches/psxrecomp/windows-msvc-static-assert.pat
 
 This is a downstream compatibility workaround, not a claim that upstream has merged the fix. It is specific to the pinned framework source and must be revalidated if the pin changes.
 
+## C++ language standard
+
+The existing JOJO core targets use C++20. The PSXRecomp desktop runtime target is explicitly compiled as C++17, matching the framework's runtime baseline. This is necessary because C++20 changes the type of UTF-8 string literals to `char8_t`, while this pinned runtime has several interfaces that intentionally consume `std::string`. The target-scoped standard keeps the core's C++20 setting without leaking it into upstream runtime sources.
+
 ## Multi-config CMake version pin
 
 The Windows MSVC smoke test uses Visual Studio's multi-config generator. The pinned PSXRecomp helper otherwise writes a single build-root `psx_game_version.txt` using a Debug/Release generator expression, which CMake rejects because the same output would receive different contents. Before including `runtime/runtime.cmake`, the root project pins `PSX_GAME_VERSION` to its own `PROJECT_VERSION`. This produces one stable stamp across configurations and keeps the runtime release identity tied to the project's version.
