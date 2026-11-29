@@ -146,7 +146,7 @@ jobs:
             -DJOJO_BUILD_PSXRECOMP_RUNTIME=ON `
             "-DJOJO_PSXRECOMP_ROOT=$framework" `
             "-DJOJO_PSXRECOMP_GAME_PROJECT=$testProject" `
-            -DJOJO_PSXRECOMP_BOOT_EXE=cycle_testrom.exe `
+            "-DJOJO_PSXRECOMP_BOOT_EXE=cycle_testrom.exe" `
             -DPSXRECOMP_ALLOW_NO_BIOS=ON `
             -DPSXRECOMP_REQUIRE_GAME_C=ON `
             -DPSX_RECOMP_UI=OFF `
