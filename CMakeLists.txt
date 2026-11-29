@@ -252,6 +252,15 @@ if(JOJO_BUILD_PSXRECOMP_RUNTIME)
     PRELOADED_MODS_DIR NONE
   )
 
+  # The framework runtime is maintained as C++17. The rest of this repository
+  # uses C++20, but letting that directory-wide default leak into the framework
+  # changes u8 literals to char8_t and breaks its std::string interfaces.
+  set_target_properties(jojo_psxrecomp_runtime PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+  )
+
   foreach(_jojo_runtime_config IN ITEMS game.toml game_options.toml)
     if(EXISTS "${_jojo_psxrecomp_game}/${_jojo_runtime_config}")
       add_custom_command(TARGET jojo_psxrecomp_runtime POST_BUILD
