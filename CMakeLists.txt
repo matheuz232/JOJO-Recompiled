@@ -192,6 +192,30 @@ if(JOJO_BUILD_PSXRECOMP_RUNTIME)
       "Run the local PSXRecomp Generate step first.")
   endif()
 
+  # game.toml's [game].exe path points at the extracted PS-X EXE. Preserve
+  # that relative layout next to the built runtime so the framework can open
+  # the same boot image it used for code generation.
+  file(STRINGS "${_jojo_psxrecomp_game}/game.toml" _jojo_exe_setting
+    REGEX "^[ \\t]*exe[ \\t]*=")
+  if(NOT _jojo_exe_setting)
+    message(FATAL_ERROR "The local game.toml has no [game].exe setting.")
+  endif()
+  string(REGEX REPLACE
+    "^[ \\t]*exe[ \\t]*=[ \\t]*\"([^\"]+)\".*$"
+    "\\1" _jojo_game_exe_rel "${_jojo_exe_setting}")
+  if("${_jojo_game_exe_rel}" STREQUAL "${_jojo_exe_setting}")
+    message(FATAL_ERROR "Could not parse the [game].exe path from local game.toml.")
+  endif()
+  file(TO_CMAKE_PATH "${_jojo_game_exe_rel}" _jojo_game_exe_rel)
+  if(NOT IS_ABSOLUTE "${_jojo_game_exe_rel}")
+    set(_jojo_game_exe_source "${_jojo_psxrecomp_game}/${_jojo_game_exe_rel}")
+    if(NOT EXISTS "${_jojo_game_exe_source}")
+      message(FATAL_ERROR
+        "game.toml refers to ${_jojo_game_exe_rel}, but the extracted PS-X EXE is missing at "
+        "${_jojo_game_exe_source}. Re-run the local disc probe before building.")
+    endif()
+  endif()
+
   if(NOT CMAKE_C_COMPILER_LOADED)
     enable_language(C)
   endif()
@@ -229,4 +253,16 @@ if(JOJO_BUILD_PSXRECOMP_RUNTIME)
         VERBATIM)
     endif()
   endforeach()
+
+  if(NOT IS_ABSOLUTE "${_jojo_game_exe_rel}")
+    get_filename_component(_jojo_game_exe_dir "${_jojo_game_exe_rel}" DIRECTORY)
+    add_custom_command(TARGET jojo_psxrecomp_runtime POST_BUILD
+      COMMAND ${CMAKE_COMMAND} -E make_directory
+        "$<TARGET_FILE_DIR:jojo_psxrecomp_runtime>/${_jojo_game_exe_dir}"
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${_jojo_game_exe_source}"
+        "$<TARGET_FILE_DIR:jojo_psxrecomp_runtime>/${_jojo_game_exe_rel}"
+      COMMENT "Staging extracted PS-X boot executable beside JOJO-Recompiled-PSX"
+      VERBATIM)
+  endif()
 endif()
