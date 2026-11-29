@@ -56,7 +56,20 @@ jobs:
             throw "Could not apply the PSXRecomp MSVC compatibility patch."
           }
 
-          Write-Host "Applied the minimal PSXRecomp MSVC compatibility patch."
+          $atomicPatch = Join-Path $env:GITHUB_WORKSPACE "patches/psxrecomp/windows-msvc-c11-atomics.patch"
+          if (-not (Test-Path -LiteralPath $atomicPatch)) {
+            throw "PSXRecomp MSVC C11 atomics compatibility patch is missing."
+          }
+          git -C external/psxrecomp apply --check $atomicPatch
+          if ($LASTEXITCODE -ne 0) {
+            throw "The C11 atomics patch does not match the pinned PSXRecomp revision."
+          }
+          git -C external/psxrecomp apply $atomicPatch
+          if ($LASTEXITCODE -ne 0) {
+            throw "Could not apply the PSXRecomp MSVC C11 atomics patch."
+          }
+
+          Write-Host "Applied both narrowly scoped PSXRecomp MSVC compatibility patches."
 
       - name: Validate local Windows bootstrap script
         shell: pwsh

@@ -226,7 +226,23 @@ if ($LASTEXITCODE -ne 0) {
 if ($LASTEXITCODE -ne 0) {
     throw "Could not apply the PSXRecomp Windows compatibility patch."
 }
-Write-Host "[JOJO] Applied the minimal MSVC compile-compatibility patch to the temporary framework checkout."
+
+# The pinned GL renderer uses GCC-only __atomic builtins for one PGXP flag.
+# Express the same release/acquire ordering with the C11 atomics API instead.
+$WindowsAtomicsPatch = Join-Path $RepoRoot "patches/psxrecomp/windows-msvc-c11-atomics.patch"
+if (-not (Test-Path -LiteralPath $WindowsAtomicsPatch)) {
+    throw "Required PSXRecomp C11 atomics patch is missing: $WindowsAtomicsPatch"
+}
+& git -C $ProjectFramework apply --check $WindowsAtomicsPatch
+if ($LASTEXITCODE -ne 0) {
+    throw "The PSXRecomp C11 atomics patch does not match the pinned framework source."
+}
+& git -C $ProjectFramework apply $WindowsAtomicsPatch
+if ($LASTEXITCODE -ne 0) {
+    throw "Could not apply the PSXRecomp C11 atomics patch."
+}
+
+Write-Host "[JOJO] Applied the narrowly scoped MSVC compatibility patches to the temporary framework checkout."
 
 Push-Location $ProjectRoot
 try {
