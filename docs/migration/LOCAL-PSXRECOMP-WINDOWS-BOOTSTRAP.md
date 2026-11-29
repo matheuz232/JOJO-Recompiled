@@ -13,7 +13,7 @@ No extracted game files or generated game C are committed to this repository by 
 ## Requirements
 
 - Windows x64.
-- Your own legally obtained JoJo PS1 disc image as a valid `.cue` with all referenced `.bin` files beside it.
+- Your own legally obtained JoJo PS1 disc image as a valid US `.cue` resolving to `SLUS_010.60`, with all referenced `.bin` files beside it.
 - Git for Windows (provides Bash), Python 3, CMake, Ninja.
 - The PSXRecomp Windows Clang/MinGW toolchain, or a working supported C/C++ toolchain in the current shell.
 - The PSXRecomp submodule initialized at the reviewed commit.
@@ -33,7 +33,7 @@ By default the generated project is written beneath:
 %LOCALAPPDATA%\JOJO Recompiled\psxrecomp-workspace\jojo-hftf-local-<timestamp>
 ```
 
-The original disc remains at its supplied path. The setup extracts the boot executable and generates game C in the local workspace. The full disc is not copied into this repository.
+The original disc remains at its supplied path. The setup extracts the boot executable and generates game C in the local workspace. The script checks that the detected boot executable is the US revision `SLUS_010.60` used by the native JoJo port. The full disc is not copied into this repository.
 
 To use a different temporary location:
 
