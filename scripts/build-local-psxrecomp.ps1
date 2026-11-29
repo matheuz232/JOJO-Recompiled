@@ -11,6 +11,7 @@ param(
 $ErrorActionPreference = "Stop"
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $ExpectedFrameworkCommit = "2a4824fcb897cb635438958f0c8cffb5a27df656"
+$ExpectedBootExe = "SLUS_010.60"
 $Framework = Join-Path $RepoRoot "external/psxrecomp"
 $SetupScript = Join-Path $Framework "tools/new_project_layout/setup_project.ps1"
 
@@ -72,6 +73,8 @@ Require-Command "cmake"
 Require-Command "ninja"
 
 # Match the framework setup script's preference for a Windows-native Python.
+# The setup script invokes the literal command "python", so put the selected
+# interpreter first on PATH instead of only exporting PSXRECOMP_PYTHON.
 $PythonExe = $env:PSXRECOMP_PYTHON
 if ($PythonExe) {
     if (-not (Test-Path -LiteralPath $PythonExe)) {
@@ -86,7 +89,7 @@ elseif (Get-Command "py" -ErrorAction SilentlyContinue) {
 }
 if (-not $PythonExe) {
     foreach ($Candidate in @(Get-Command python -All -CommandType Application -ErrorAction SilentlyContinue)) {
-        if ($Candidate.Source -notmatch '(?i)[\\\/](msys64|msys2|msys|cygwin64|cygwin|devkitPro)[\\\/]') {
+        if ($Candidate.Source -notmatch '(?i)[\\\\\\\\\\\\\\\/](msys64|msys2|msys|cygwin64|cygwin|devkitPro)[\\\\\\\\\\\\\\\/]') {
             $PythonExe = $Candidate.Source
             break
         }
@@ -95,7 +98,18 @@ if (-not $PythonExe) {
 if (-not $PythonExe) {
     throw "No Windows-native Python 3 found. Install Python from python.org or set PSXRECOMP_PYTHON."
 }
+$PythonDir = Split-Path -Parent $PythonExe
+$env:PATH = "$PythonDir;$env:PATH"
 $env:PSXRECOMP_PYTHON = $PythonExe
+Require-Command "python"
+$ResolvedCommandPython = (Get-Command "python" -CommandType Application).Source
+if ([IO.Path]::GetFullPath($ResolvedCommandPython) -ine [IO.Path]::GetFullPath($PythonExe)) {
+    throw "The 'python' command does not resolve to the selected Windows interpreter: $ResolvedCommandPython"
+}
+& $PythonExe -c "import sys; assert sys.version_info.major == 3, sys.version"
+if ($LASTEXITCODE -ne 0) {
+    throw "The selected interpreter is not a working Python 3 executable: $PythonExe"
+}
 
 $CompilerFound = $false
 foreach ($Compiler in @("clang", "gcc", "cl")) {
@@ -114,6 +128,7 @@ $SetupArgs = @{
     Disc = $CuePath
     Dir = $WorkspaceRoot
     GithubRepo = $ProjectSlug
+    BootExe = $ExpectedBootExe
     Players = 2
     NoRecompUi = $true
     NoNetplay = $true
@@ -148,8 +163,18 @@ if (-not (Test-Path -LiteralPath $ProbePath)) {
 }
 $DiscProbe = Get-Content -LiteralPath $ProbePath -Raw | ConvertFrom-Json
 $DetectedBootExe = [string]$DiscProbe.boot_exe
-if ($DetectedBootExe -ine "SLUS_010.60") {
-    throw "This migration targets the US PS1 executable SLUS_010.60. The supplied disc resolved to '$DetectedBootExe'. No game code was generated."
+if ($DetectedBootExe -ine $ExpectedBootExe) {
+    throw "This migration targets the US PS1 executable $ExpectedBootExe. The supplied disc resolved to '$DetectedBootExe'. No game code was generated."
+}
+
+# Guard the marker used by the generated runtime target. A disc can be
+# correctly detected while a stale/default template name still makes the
+# subsequent Windows build look for the wrong generated dispatch file.
+$ProjectCmakePath = Join-Path $ProjectRoot "CMakeLists.txt"
+$ProjectCmake = Get-Content -LiteralPath $ProjectCmakePath -Raw
+$ExpectedMarker = 'GEN_MARKER "generated/' + $ExpectedBootExe + '_dispatch.c"'
+if (-not $ProjectCmake.Contains($ExpectedMarker)) {
+    throw "Generated CMakeLists.txt does not reference the expected boot executable marker: $ExpectedMarker"
 }
 
 $ProjectFramework = Join-Path $ProjectRoot "psxrecomp"
